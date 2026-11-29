@@ -56,14 +56,13 @@ Mappings: `<Plug>(lanes-open)`, `<Plug>(lanes-toggle)`.
 ==============================================================================
 4. BOARD                                                         *lanes-board*
 
-  j, k, <Down>, <Up>        Next / previous card
-  h, l, <Left>, <Right>     Previous / next column (also <S-Tab> / <Tab>)
+  j, k, <C-j>, <C-k>        Next / previous card
+  h, l, <C-h>, <C-l>        Previous / next column (also <Tab> / <S-Tab>)
   gg, G                     First / last card
   0, $                      First / last column
   <CR>                      Open the task view
   x, <C-x>                  Cut the card. Press again to cancel.
   p, <C-v>                  Paste: move the cut card to the current column
-  H, L                      Move the card to the previous / next status
   s                         Pick a status for the card
   /                         Filter by title, tag, assignee or id
   m                         Only tasks assigned to me
@@ -71,8 +70,8 @@ Mappings: `<Plug>(lanes-open)`, `<Plug>(lanes-toggle)`.
   r, R                      Reload
   o                         Open the task in the browser
   y                         Copy the task URL
-  <Esc>                     Cancel the cut, otherwise close
-  q                         Close
+  <Esc>                     Cancel the cut
+  q                         Close (the board only closes with q)
   ?, g?                     Help
 
 Status changes are applied immediately on screen and rolled back if the
@@ -87,7 +86,7 @@ server refuses them.
   s                         Change status
   o, y                      Open in the browser / copy URL
   r                         Reload task and comments
-  q, <Esc>                  Back to the board
+  q                         Back to the board
 
 ==============================================================================
 6. CONFIGURATION                                                *lanes-config*

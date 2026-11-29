@@ -21,7 +21,7 @@ columns, read the description and chat in the comments, all without leaving the 
 - **Board view**: one column per status (with the status colour), cards show
   title, assignees, priority, due date and tags
 - **Move cards**: cut a card with `x`, walk to another column and paste with `p`
-  (or `<C-x>` / `<C-v>`), shift it with `H` / `L`, or pick a status with `s`
+  (or `<C-x>` / `<C-v>`), or pick a status with `s`
 - **Optimistic updates** with automatic rollback when the server refuses a change
 - **Cache**: the board opens instantly with the last known data and refreshes
   in the background (stale-while-revalidate), persisted across sessions
@@ -100,22 +100,21 @@ lists match what you see in the browser.
 
 | Key                   | Action                                   |
 | --------------------- | ---------------------------------------- |
-| `j` / `k`             | Next / previous card                     |
-| `h` / `l`, `<Tab>`    | Previous / next column                   |
+| `j` / `k`, `<C-j>` / `<C-k>` | Next / previous card              |
+| `h` / `l`, `<C-h>` / `<C-l>` | Previous / next column            |
 | `gg` / `G`            | First / last card                        |
 | `0` / `$`             | First / last column                      |
 | `<CR>`                | Open the task (description + comments)   |
 | `x` / `<C-x>`         | Cut the card (press again to cancel)     |
 | `p` / `<C-v>`         | Paste: move the cut card to this column  |
-| `H` / `L`             | Move the card to the previous/next status |
 | `s`                   | Pick a status                            |
 | `/`                   | Filter by title, tag or assignee         |
 | `m`                   | Only my tasks                            |
 | `E`                   | Show / hide empty columns                |
 | `r`                   | Reload from the server                   |
 | `o` / `y`             | Open in the browser / copy URL           |
-| `<Esc>`               | Cancel the cut, or close                 |
-| `q`                   | Close                                    |
+| `<Esc>`               | Cancel the cut                           |
+| `q`                   | Close (the only key that closes the board) |
 | `?`                   | Help                                     |
 
 ### Task keys
@@ -128,7 +127,7 @@ lists match what you see in the browser.
 | `s`                   | Change status                            |
 | `o` / `y`             | Open in the browser / copy URL           |
 | `r`                   | Reload from the server                   |
-| `q` / `<Esc>`         | Back to the board                        |
+| `q`                   | Back to the board                        |
 
 ## Configuration
 

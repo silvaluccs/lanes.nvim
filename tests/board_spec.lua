@@ -63,9 +63,9 @@ describe("board", function()
     eq(nil, board.clip)
   end)
 
-  it("moves with H / L", function()
+  it("moves with shift(), when mapped by the user", function()
     local board = open()
-    feed("L")
+    board:shift(1)
     wait_for(function()
       return #board.provider.calls == 1
     end)
@@ -80,7 +80,7 @@ describe("board", function()
     vim.notify = function(msg)
       notified = msg
     end
-    feed("L")
+    board:shift(1)
     wait_for(function()
       return notified ~= nil and notified:find("boom") ~= nil
     end, "error notified")
@@ -92,7 +92,7 @@ describe("board", function()
     local board = open({ read_only = true })
     local orig = vim.notify
     vim.notify = function() end
-    feed("L")
+    board:shift(1)
     feed("xllp")
     vim.notify = orig
     eq({}, board.provider.calls)
@@ -125,5 +125,49 @@ describe("board", function()
     for _, w in ipairs(slots) do
       eq(false, vim.api.nvim_win_is_valid(w))
     end
+  end)
+end)
+
+describe("board keys", function()
+  before_each(function()
+    lanes.close()
+  end)
+
+  it("<Esc> never closes the board", function()
+    local board = open()
+    feed("<Esc>")
+    eq(board, Board.current)
+    feed("x<Esc>")
+    eq(nil, board.clip, "<Esc> cancels the cut")
+    eq(board, Board.current)
+  end)
+
+  it("<C-hjkl> only navigate, never move cards", function()
+    local board = open()
+    feed("<C-j>")
+    eq("102", board:selected().id)
+    feed("<C-k>")
+    eq("101", board:selected().id)
+    feed("<C-l>")
+    eq(2, board.col)
+    feed("<C-h>")
+    eq(1, board.col)
+    eq({}, board.provider.calls)
+    eq("backlog", board:find_task("101").status)
+  end)
+
+  it("takes focus back instead of closing when a regular window is entered", function()
+    local board = open()
+    local regular
+    for _, w in ipairs(vim.api.nvim_list_wins()) do
+      if vim.api.nvim_win_get_config(w).relative == "" then
+        regular = w
+      end
+    end
+    vim.api.nvim_set_current_win(regular)
+    wait_for(function()
+      return board:is_slot(vim.api.nvim_get_current_win())
+    end, "focus returned to the board")
+    eq(board, Board.current)
   end)
 end)

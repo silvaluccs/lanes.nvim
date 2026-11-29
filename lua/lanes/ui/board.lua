@@ -14,7 +14,7 @@ M.current = nil
 
 M.descriptions = {
   close = "Close the board",
-  cancel = "Cancel cut / close",
+  cancel = "Cancel cut",
   down = "Next card",
   up = "Previous card",
   left = "Previous column",
@@ -851,12 +851,14 @@ function Board:on_win_enter()
     end
     return
   end
-  -- Entering a regular (non floating) window means the user left the board.
+  -- The board only closes with `q`: if focus lands on a regular window
+  -- (<C-w>w, mouse…) bring it back. The task view handles itself.
   if api.nvim_win_get_config(win).relative == "" then
     vim.schedule(function()
       local cur = api.nvim_get_current_win()
-      if self:alive() and not self:is_slot(cur) and api.nvim_win_get_config(cur).relative == "" then
-        self:close()
+      local detail_open = require("lanes.ui.detail").current ~= nil
+      if self:alive() and not detail_open and api.nvim_win_get_config(cur).relative == "" then
+        self:render({ focus = true })
       end
     end)
   end
@@ -1073,11 +1075,10 @@ end
 
 function Board:cancel()
   if self.clip then
-    return self:keep_active(function()
+    self:keep_active(function()
       self.clip = nil
     end)
   end
-  self:close()
 end
 
 function Board:open_detail()

@@ -223,12 +223,17 @@ function Detail:mount()
       self:highlight_focus()
       local win = api.nvim_get_current_win()
       if self:owns(win) then
+        self.last_win = win
         return
       end
-      -- Back on the board or on a regular window: the detail is done.
+      -- The task view only closes with `q`: if focus lands on the board or
+      -- on a regular window, bring it back.
       if self.board:is_slot(win) or api.nvim_win_get_config(win).relative == "" then
         vim.schedule(function()
-          self:destroy({ keep_focus = true })
+          if self:alive() then
+            local target = util.win_valid(self.last_win) and self.last_win or self.wins.comments
+            api.nvim_set_current_win(target)
+          end
         end)
       end
     end,
@@ -658,7 +663,6 @@ function Detail:map_keys()
   view_keys.send = nil
   for _, name in ipairs({ "desc", "comments" }) do
     window.map(self.bufs[name], view_keys, actions, M.descriptions)
-    vim.keymap.set("n", "<Esc>", actions.close, { buffer = self.bufs[name], nowait = true, desc = "lanes: Close" })
   end
 
   -- In the reply box `i`/`a`/`c` keep their usual meaning.
