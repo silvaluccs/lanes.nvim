@@ -171,3 +171,39 @@ describe("board keys", function()
     eq(board, Board.current)
   end)
 end)
+
+describe("confirm_move", function()
+  before_each(function()
+    lanes.close()
+  end)
+
+  local function with_answer(answer, fn)
+    local select = vim.ui.select
+    vim.ui.select = function(items, _, cb)
+      cb(answer and items[answer == "Yes" and 1 or 2] or nil)
+    end
+    fn()
+    vim.ui.select = select
+  end
+
+  it("moves only after Yes", function()
+    local board = open({ confirm_move = true })
+    with_answer("No", function()
+      feed("xlp")
+    end)
+    vim.wait(100)
+    eq({}, board.provider.calls)
+    eq("backlog", board:find_task("101").status)
+    eq("ready", board:active_column().key, "still where the paste was attempted")
+    with_answer("Yes", function()
+      feed("hxlp")
+    end)
+    wait_for(function()
+      return #board.provider.calls == 1
+    end)
+    eq({ "status:101:ready" }, board.provider.calls)
+    eq("101", board:selected().id, "focus follows the card")
+    ok(board:is_slot(vim.api.nvim_get_current_win()))
+    lanes.setup({ provider = "demo" })
+  end)
+end)
