@@ -1,0 +1,148 @@
+*lanes.txt*                                       A task board for Neovim
+
+==============================================================================
+CONTENTS                                                      *lanes-contents*
+
+  1. Introduction ............................... |lanes-introduction|
+  2. Setup ...................................... |lanes-setup|
+  3. Commands ................................... |lanes-commands|
+  4. Board ...................................... |lanes-board|
+  5. Task view .................................. |lanes-task|
+  6. Configuration .............................. |lanes-config|
+  7. Highlights ................................. |lanes-highlights|
+  8. Lua API .................................... |lanes-api|
+
+==============================================================================
+1. INTRODUCTION                                           *lanes-introduction*
+
+lanes.nvim shows your tasks as a board: one column per status. Cards can be
+moved between columns, and each task opens in a view with its markdown
+description and its comments shown as a chat, with a reply box.
+
+Requirements: Neovim >= 0.10, `curl` and a Nerd Font (or custom icons).
+
+==============================================================================
+2. SETUP                                                         *lanes-setup*
+
+Calling |lanes.setup()| is optional. Options may also be given through
+`vim.g.lanes`. A minimal configuration: >lua
+
+    require("lanes").setup({
+      clickup = { list_id = "123456789" },
+    })
+<
+                                                                 *lanes-token*
+The ClickUp token is looked up, in order, in `clickup.token`, the output of
+`clickup.token_cmd` and the environment variable `clickup.token_env`
+(default `$CLICKUP_API_TOKEN`). It is handed to curl through stdin, so it is
+not visible in the process list.
+
+Run `:checkhealth lanes` to verify the setup.
+
+==============================================================================
+3. COMMANDS                                                   *lanes-commands*
+
+                                                                      *:Lanes*
+:Lanes [open] [{list_id}]   Open the board.
+:Lanes demo                 Open the board with fictional data.
+:Lanes toggle               Toggle the board.
+:Lanes refresh              Reload the board.
+:Lanes close                Close the board.
+
+Mappings: `<Plug>(lanes-open)`, `<Plug>(lanes-toggle)`.
+
+==============================================================================
+4. BOARD                                                         *lanes-board*
+
+  j, k, <Down>, <Up>        Next / previous card
+  h, l, <Left>, <Right>     Previous / next column (also <S-Tab> / <Tab>)
+  gg, G                     First / last card
+  0, $                      First / last column
+  <CR>                      Open the task view
+  x, <C-x>                  Cut the card. Press again to cancel.
+  p, <C-v>                  Paste: move the cut card to the current column
+  H, L                      Move the card to the previous / next status
+  s                         Pick a status for the card
+  /                         Filter by title, tag, assignee or id
+  m                         Only tasks assigned to me
+  E                         Show / hide empty columns
+  r, R                      Reload
+  o                         Open the task in the browser
+  y                         Copy the task URL
+  <Esc>                     Cancel the cut, otherwise close
+  q                         Close
+  ?, g?                     Help
+
+Status changes are applied immediately on screen and rolled back if the
+server refuses them.
+
+==============================================================================
+5. TASK VIEW                                                      *lanes-task*
+
+  <Tab>, <S-Tab>            Cycle description, comments and the reply box
+  i, a, c                   Write a comment
+  <C-s>                     Send (also <CR> in normal mode in the reply box)
+  s                         Change status
+  o, y                      Open in the browser / copy URL
+  r                         Reload task and comments
+  q, <Esc>                  Back to the board
+
+==============================================================================
+6. CONFIGURATION                                                *lanes-config*
+
+Default values: >lua
+
+    {
+      provider = "clickup",          -- "clickup" | "demo"
+      clickup = {
+        token = nil,
+        token_cmd = nil,             -- string (shell) or list
+        token_env = "CLICKUP_API_TOKEN",
+        list_id = nil,
+        include_closed = true,
+        subtasks = false,
+      },
+      read_only = false,             -- block status changes and comments
+      confirm_move = false,
+      notify_all = false,
+      ui = {
+        width = 0.96, height = 0.92, -- <= 1: fraction of the editor
+        column_width = 34,
+        max_title_lines = 2,
+        border = "rounded",
+        backdrop = 60,               -- false to disable
+        hide_cursor = true,
+        hide_empty = false,
+        detail = { width = 0.88, height = 0.86, description_ratio = 0.56 },
+        icons = { ... },
+      },
+      keymaps = { board = { ... }, detail = { ... } },
+    }
+<
+Keymaps map an action name to a list of keys, or `false` to disable it: >lua
+
+    keymaps = { board = { cut = { "d" }, mine = false } }
+<
+==============================================================================
+7. HIGHLIGHTS                                               *lanes-highlights*
+
+Defined with `default = true`, derived from the colour scheme:
+
+  LanesNormal        LanesBorder        LanesBorderActive  LanesTitle
+  LanesCard          LanesCardSelected  LanesCardCut       LanesCardTitle
+  LanesMuted         LanesAccent        LanesCount         LanesKey
+  LanesBubble        LanesBubbleMine    LanesAuthor        LanesBackdrop
+  LanesOverdue       LanesError         LanesWarn          LanesSelectedBar
+
+==============================================================================
+8. LUA API                                                         *lanes-api*
+
+                                                               *lanes.setup()*
+require("lanes").setup({opts})       Configure the plugin.
+require("lanes").open({opts})        Open. {opts}: `list_id`, `provider`.
+require("lanes").demo()              Open with fictional data.
+require("lanes").toggle({opts})      Toggle.
+require("lanes").refresh()           Reload.
+require("lanes").close()             Close.
+
+ vim:tw=78:ts=8:ft=help:norl:
