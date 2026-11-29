@@ -355,10 +355,8 @@ function Detail:render_header()
     meta:add("   "):add(icons.priority .. " " .. name, hl.fg(task.priority.color, "LanesMuted"))
   end
   if task.due then
-    meta:add("   "):add(
-      icons.due .. " " .. util.short_date(task.due),
-      util.is_overdue(task.due) and "LanesOverdue" or "LanesMuted"
-    )
+    local group = util.is_overdue(task.due) and "LanesOverdue" or "LanesMuted"
+    meta:add("   "):add(icons.due .. " " .. util.short_date(task.due), group)
   end
   if #task.assignees > 0 then
     meta:add("   "):add(#task.assignees > 1 and icons.users or icons.user, "LanesMuted"):add(" ")
