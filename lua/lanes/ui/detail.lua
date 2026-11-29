@@ -81,6 +81,7 @@ function Detail:layout()
     row = row,
     col = col,
     width = width,
+    height = header_h + 2 + body_h,
     header_h = header_h,
     title_lines = title_lines,
     body_row = body_row,
@@ -98,6 +99,16 @@ function Detail:configs()
   local count = self.comments and (" (" .. #self.comments .. ")") or ""
   local icons = config.ui.icons
   return {
+    surface = {
+      relative = "editor",
+      row = L.row,
+      col = L.col,
+      width = L.width,
+      height = L.height,
+      zindex = 59,
+      focusable = false,
+      border = "none",
+    },
     header = {
       relative = "editor",
       row = L.row,
@@ -174,6 +185,9 @@ function Detail:mount()
       border = "none",
     }, { winhighlight = "Normal:LanesBackdrop,NormalFloat:LanesBackdrop", winblend = config.ui.backdrop })
   end
+  -- Opaque surface so the gap between panes doesn't show the board behind.
+  self.surface_buf = window.scratch()
+  self.surface_win = window.open(self.surface_buf, cfgs.surface, { winhighlight = "NormalFloat:LanesNormal" })
   self.wins.header = window.open(self.bufs.header, cfgs.header, { winhighlight = base })
   self.wins.desc = window.open(self.bufs.desc, cfgs.desc, {
     winhighlight = base,
@@ -280,6 +294,9 @@ function Detail:relayout()
       width = vim.o.columns,
       height = vim.o.lines,
     })
+  end
+  if util.win_valid(self.surface_win) then
+    api.nvim_win_set_config(self.surface_win, cfgs.surface)
   end
   for name, win in pairs(self.wins) do
     if util.win_valid(win) then
@@ -639,6 +656,8 @@ function Detail:destroy(opts)
   for _, buf in pairs(self.bufs) do
     window.delete(buf)
   end
+  window.close(self.surface_win)
+  window.delete(self.surface_buf)
   window.close(self.backdrop_win)
   window.delete(self.backdrop_buf)
   if M.current == self then
