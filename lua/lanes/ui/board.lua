@@ -165,6 +165,11 @@ function Board:mount()
     }, { winhighlight = "Normal:LanesBackdrop,NormalFloat:LanesBackdrop", winblend = config.ui.backdrop })
   end
 
+  -- Opaque surface behind header and columns, so the gaps between columns
+  -- don't show what is under the (translucent) backdrop.
+  self.surface_buf = window.scratch()
+  self.surface_win = window.open(self.surface_buf, self:surface_config(L), { winhighlight = "NormalFloat:LanesNormal" })
+
   self.header_buf = window.scratch({ filetype = "lanes_header" })
   self.header_win = window.open(self.header_buf, {
     row = L.row,
@@ -214,6 +219,20 @@ function Board:mount()
   })
 end
 
+---@param L table layout
+function Board:surface_config(L)
+  return {
+    relative = "editor",
+    row = L.row,
+    col = L.col,
+    width = L.width,
+    height = L.height,
+    focusable = false,
+    zindex = 44,
+    border = "none",
+  }
+end
+
 function Board:resize()
   if util.win_valid(self.backdrop_win) then
     api.nvim_win_set_config(self.backdrop_win, {
@@ -225,6 +244,9 @@ function Board:resize()
     })
   end
   local L = self:layout()
+  if util.win_valid(self.surface_win) then
+    api.nvim_win_set_config(self.surface_win, self:surface_config(L))
+  end
   if util.win_valid(self.header_win) then
     api.nvim_win_set_config(self.header_win, { relative = "editor", row = L.row, col = L.col, width = L.width })
   end
@@ -1176,8 +1198,10 @@ function Board:close()
     window.close(w)
   end
   window.close(self.header_win)
+  window.close(self.surface_win)
   window.close(self.backdrop_win)
   window.delete(self.header_buf)
+  window.delete(self.surface_buf)
   window.delete(self.backdrop_buf)
   window.delete(self.placeholder)
   for _, b in pairs(self.bufs) do
