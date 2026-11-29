@@ -23,6 +23,8 @@ columns, read the description and chat in the comments, all without leaving the 
 - **Move cards**: cut a card with `x`, walk to another column and paste with `p`
   (or `<C-x>` / `<C-v>`), shift it with `H` / `L`, or pick a status with `s`
 - **Optimistic updates** with automatic rollback when the server refuses a change
+- **Cache**: the board opens instantly with the last known data and refreshes
+  in the background (stale-while-revalidate), persisted across sessions
 - **Task view**: header with all the metadata, the markdown description on the
   left and the comments on the right as a chat, with a reply box
 - Filter by text (`/`), show only your tasks (`m`), hide empty columns (`E`)
@@ -88,7 +90,8 @@ lists match what you see in the browser.
 | `:Lanes open [list]`   | Open the board (optionally another list) |
 | `:Lanes demo`          | Open with fictional data                 |
 | `:Lanes toggle`        | Toggle the board                         |
-| `:Lanes refresh`       | Reload                                   |
+| `:Lanes refresh`       | Reload (bypasses the cache)              |
+| `:Lanes clear-cache`   | Forget cached boards and tasks           |
 | `:Lanes close`         | Close                                    |
 
 `<Plug>(lanes-open)` and `<Plug>(lanes-toggle)` are available for mappings.
@@ -109,7 +112,7 @@ lists match what you see in the browser.
 | `/`                   | Filter by title, tag or assignee         |
 | `m`                   | Only my tasks                            |
 | `E`                   | Show / hide empty columns                |
-| `r`                   | Reload                                   |
+| `r`                   | Reload from the server                   |
 | `o` / `y`             | Open in the browser / copy URL           |
 | `<Esc>`               | Cancel the cut, or close                 |
 | `q`                   | Close                                    |
@@ -124,7 +127,7 @@ lists match what you see in the browser.
 | `<C-s>` (or `<CR>` in normal mode in the reply box) | Send |
 | `s`                   | Change status                            |
 | `o` / `y`             | Open in the browser / copy URL           |
-| `r`                   | Reload                                   |
+| `r`                   | Reload from the server                   |
 | `q` / `<Esc>`         | Back to the board                        |
 
 ## Configuration
@@ -146,6 +149,11 @@ require("lanes").setup({
   read_only = false, -- block every write (status changes and comments)
   confirm_move = false, -- ask before changing a status
   notify_all = false, -- notify watchers when you comment
+  cache = {
+    enabled = true, -- show cached data at once, refresh in the background
+    persist = true, -- keep it in stdpath("cache")/lanes (files are 0600)
+    ttl = 60, -- seconds during which cached data is not even revalidated
+  },
   ui = {
     width = 0.96, -- fraction of the editor (or absolute columns)
     height = 0.92,

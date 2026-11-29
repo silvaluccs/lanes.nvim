@@ -183,6 +183,10 @@ function P:_find(id)
   end
 end
 
+function P:cache_key()
+  return "demo"
+end
+
 function P:get_board(cb)
   self:_reply(cb, nil, vim.deepcopy(self.board))
 end

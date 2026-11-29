@@ -23,12 +23,18 @@
 ---@field detail? { width?: number, height?: number, description_ratio?: number }
 ---@field icons? table<string, string>
 
+---@class lanes.CacheConfig
+---@field enabled? boolean Show cached data instantly and refresh in the background
+---@field persist? boolean Keep the cache on disk (stdpath("cache")/lanes) across sessions
+---@field ttl? integer Seconds during which cached data is not even revalidated
+
 ---@class lanes.Config
 ---@field provider? "clickup"|"demo"
 ---@field clickup? lanes.ClickUpConfig
 ---@field read_only? boolean Never write anything (moves and comments are blocked)
 ---@field confirm_move? boolean Ask before changing a task status
 ---@field notify_all? boolean Notify every watcher when commenting
+---@field cache? lanes.CacheConfig
 ---@field ui? lanes.UiConfig
 ---@field keymaps? { board?: table<string, lanes.KeySpec>, detail?: table<string, lanes.KeySpec> }
 
@@ -49,6 +55,11 @@ M.defaults = {
   read_only = false,
   confirm_move = false,
   notify_all = false,
+  cache = {
+    enabled = true,
+    persist = true,
+    ttl = 60,
+  },
   ui = {
     width = 0.96,
     height = 0.92,
@@ -76,6 +87,7 @@ M.defaults = {
       mine = "",
       lock = "",
       loading = "󰔟",
+      sync = "󰑓",
     },
   },
   keymaps = {

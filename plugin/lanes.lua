@@ -24,6 +24,9 @@ local subcommands = {
   refresh = function()
     require("lanes").refresh()
   end,
+  ["clear-cache"] = function()
+    require("lanes").clear_cache()
+  end,
 }
 
 vim.api.nvim_create_user_command("Lanes", function(cmd)

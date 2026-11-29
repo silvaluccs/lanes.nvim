@@ -10,6 +10,7 @@ CONTENTS                                                      *lanes-contents*
   5. Task view .................................. |lanes-task|
   6. Configuration .............................. |lanes-config|
   7. Highlights ................................. |lanes-highlights|
+  7.1 Cache ..................................... |lanes-cache|
   8. Lua API .................................... |lanes-api|
 
 ==============================================================================
@@ -46,7 +47,8 @@ Run `:checkhealth lanes` to verify the setup.
 :Lanes [open] [{list_id}]   Open the board.
 :Lanes demo                 Open the board with fictional data.
 :Lanes toggle               Toggle the board.
-:Lanes refresh              Reload the board.
+:Lanes refresh              Reload the board, bypassing the cache.
+:Lanes clear-cache          Forget cached boards and tasks.
 :Lanes close                Close the board.
 
 Mappings: `<Plug>(lanes-open)`, `<Plug>(lanes-toggle)`.
@@ -106,6 +108,7 @@ Default values: >lua
       read_only = false,             -- block status changes and comments
       confirm_move = false,
       notify_all = false,
+      cache = { enabled = true, persist = true, ttl = 60 },
       ui = {
         width = 0.96, height = 0.92, -- <= 1: fraction of the editor
         column_width = 34,
@@ -135,6 +138,15 @@ Defined with `default = true`, derived from the colour scheme:
   LanesBubble        LanesBubbleMine    LanesAuthor        LanesBackdrop
   LanesOverdue       LanesError         LanesWarn          LanesSelectedBar
 
+------------------------------------------------------------------------------
+CACHE                                                            *lanes-cache*
+
+The board and each opened task are cached. On open, cached data is shown at
+once and refreshed in the background (the header shows "syncing…" and then
+how old the data is). Within `cache.ttl` seconds no request is made at all.
+`r` always asks the server. With `cache.persist` the cache lives in
+`stdpath("cache")/lanes` as JSON files readable only by you.
+
 ==============================================================================
 8. LUA API                                                         *lanes-api*
 
@@ -145,5 +157,6 @@ require("lanes").demo()              Open with fictional data.
 require("lanes").toggle({opts})      Toggle.
 require("lanes").refresh()           Reload.
 require("lanes").close()             Close.
+require("lanes").clear_cache()       Forget cached data.
 
  vim:tw=78:ts=8:ft=help:norl:

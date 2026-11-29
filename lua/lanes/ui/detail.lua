@@ -3,6 +3,7 @@ local config = require("lanes.config")
 local util = require("lanes.util")
 local hl = require("lanes.ui.highlights")
 local window = require("lanes.ui.window")
+local cache = require("lanes.cache")
 
 local api = vim.api
 
@@ -311,8 +312,37 @@ function Detail:alive()
   return M.current == self and not self.closing
 end
 
-function Detail:load()
-  self.loading_task = true
+---@return string?
+function Detail:cache_key()
+  local key = self.board:cache_key()
+  return key and (key .. "-task-" .. self.task.id) or nil
+end
+
+function Detail:save_cache()
+  cache.set(self:cache_key(), { description = self.task.description, comments = self.comments })
+end
+
+--- Show cached description/comments at once, then refresh them unless the
+--- cache is fresher than `cache.ttl` (or `force` is set).
+---@param opts? { force?: boolean }
+function Detail:load(opts)
+  if not (opts and opts.force) then
+    local entry = cache.get(self:cache_key())
+    if entry then
+      local data = vim.deepcopy(entry.data)
+      if data.description then
+        self.task.description = data.description
+      end
+      self.comments = data.comments or self.comments
+      self.loading_task = false
+      self:render_description()
+      self:relayout()
+      if cache.fresh(entry) then
+        return
+      end
+    end
+  end
+  self.loading_task = self.task.description == nil
   self.board.provider:get_task(self.task.id, function(err, fresh)
     if not self:alive() then
       return
@@ -321,10 +351,14 @@ function Detail:load()
     if err then
       util.notify("Could not load task: " .. err, vim.log.levels.ERROR)
     elseif fresh then
+      if self.board.pending[self.task.id] then
+        fresh.status = self.task.status -- a move is still being saved
+      end
       local moved = fresh.status ~= self.task.status
       for k, v in pairs(fresh) do
         self.task[k] = v
       end
+      self:save_cache()
       if moved then
         self.board:rebuild()
       end
@@ -344,6 +378,8 @@ function Detail:load_comments()
     self.comments = comments or self.comments
     if err then
       util.notify("Could not load comments: " .. err, vim.log.levels.ERROR)
+    else
+      self:save_cache()
     end
     self:relayout()
   end)
@@ -612,7 +648,7 @@ function Detail:map_keys()
       require("lanes.ui.board").yank(s.task)
     end,
     refresh = function()
-      s:load()
+      s:load({ force = true })
     end,
     help = function()
       require("lanes.ui.help").open("lanes · task", km, M.descriptions, M.order)

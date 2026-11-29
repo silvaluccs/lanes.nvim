@@ -121,6 +121,10 @@ function P:call(method, path, params, cb)
   }, cb)
 end
 
+function P:cache_key()
+  return ("clickup-%s-%s"):format(self.list_id, self.opts.view_id or "list")
+end
+
 function P:get_board(cb)
   self:call("GET", "/list/" .. self.list_id, nil, function(err, res)
     if err then

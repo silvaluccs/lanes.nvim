@@ -49,6 +49,7 @@
 ---@field add_comment fun(self, id: string, text: string, cb: fun(err?: string))
 ---@field set_status fun(self, id: string, status: string, cb: fun(err?: string))
 ---@field get_me fun(self, cb: fun(err?: string, me?: lanes.User))
+---@field cache_key? fun(self): string? identifies the board in the cache
 
 local M = {}
 

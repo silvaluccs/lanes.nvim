@@ -3,6 +3,7 @@ local config = require("lanes.config")
 local util = require("lanes.util")
 local hl = require("lanes.ui.highlights")
 local window = require("lanes.ui.window")
+local cache = require("lanes.cache")
 
 local api = vim.api
 
@@ -88,7 +89,9 @@ M.order = {
 ---@field hide_empty boolean
 ---@field loading boolean
 ---@field error? string
----@field pending table<string, boolean>
+---@field pending table<string, string> task id -> status being saved
+---@field fetching boolean a request to the server is in flight
+---@field synced_at? integer epoch seconds of the data on screen
 local Board = {}
 Board.__index = Board
 
@@ -114,6 +117,7 @@ function M.open(provider)
     mine = false,
     hide_empty = config.ui.hide_empty,
     loading = true,
+    fetching = false,
     pending = {},
   }, Board)
   M.current = self
@@ -393,17 +397,58 @@ end
 
 -- Data ------------------------------------------------------------------------
 
-function Board:load()
-  self.loading = true
+---@return string?
+function Board:cache_key()
+  return self.provider.cache_key and self.provider:cache_key() or nil
+end
+
+function Board:save_cache()
+  if self.board then
+    cache.set(self:cache_key(), { board = self.board, tasks = self.tasks, me = self.me })
+  end
+end
+
+--- Load the board. Cached data is shown at once; the server is queried
+--- in the background unless the cache is fresher than `cache.ttl`.
+---@param opts? { force?: boolean }
+function Board:load(opts)
+  opts = opts or {}
+  if not opts.force and not self.board then
+    local entry = cache.get(self:cache_key())
+    if entry and entry.data.board and entry.data.tasks then
+      local data = vim.deepcopy(entry.data)
+      self.board, self.tasks, self.me = data.board, data.tasks, self.me or data.me
+      self.synced_at = entry.time
+      self.loading = false
+      self:rebuild()
+      if cache.fresh(entry) then
+        return
+      end
+    end
+  end
+  if self.fetching then
+    return
+  end
+  self.fetching = true
+  self.loading = self.board == nil
   self.error = nil
   self:render_header()
+
   local board, tasks, failed
   local function done()
     if failed or not (board and tasks) then
       return
     end
-    self.loading = false
+    self.fetching, self.loading = false, false
+    -- Moves still being saved win over what the server returned.
+    for _, t in ipairs(tasks) do
+      if self.pending[t.id] then
+        t.status = self.pending[t.id]
+      end
+    end
     self.board, self.tasks = board, tasks
+    self.synced_at = os.time()
+    self:save_cache()
     self:rebuild()
   end
   local function fail(err)
@@ -411,9 +456,13 @@ function Board:load()
       return
     end
     failed = true
-    self.loading = false
-    self.error = err
-    util.notify("Failed to load board: " .. err, vim.log.levels.ERROR)
+    self.fetching, self.loading = false, false
+    if self.board then
+      util.notify("Could not refresh, showing cached data: " .. err, vim.log.levels.WARN)
+    else
+      self.error = err
+      util.notify("Failed to load board: " .. err, vim.log.levels.ERROR)
+    end
     self:render()
   end
   self.provider:get_board(function(err, res)
@@ -440,6 +489,7 @@ function Board:load()
     self.provider:get_me(function(err, me)
       if not err and self:alive() then
         self.me = me
+        self:save_cache()
         self:render_header()
       end
     end)
@@ -693,6 +743,11 @@ function Board:render_header()
     left:add("  " .. util.truncate(self.error, 60), "LanesError")
   else
     left:add(("  %d tasks"):format(#self.tasks), "LanesMuted")
+    if self.fetching then
+      left:add("  " .. icons.sync .. " syncing…", "LanesAccent")
+    elseif self.synced_at then
+      left:add("  " .. icons.sync .. " " .. util.relative_time(self.synced_at * 1000), "LanesMuted")
+    end
   end
   if self.filter and self.filter ~= "" then
     left:add("   " .. icons.filter .. " " .. self.filter, "LanesWarn")
@@ -910,7 +965,7 @@ function Board:move(task, status, opts)
       end
     end
     table.insert(self.tasks, 1, task)
-    self.pending[task.id] = true
+    self.pending[task.id] = status
     self:rebuild()
     if opts.follow ~= false then
       self:reveal(status, task.id, { focus = opts.focus })
@@ -922,6 +977,7 @@ function Board:move(task, status, opts)
         util.notify(("Could not move %q: %s"):format(task.name, err), vim.log.levels.ERROR)
       else
         util.notify(("%s → %s"):format(util.truncate(task.name, 50), vim.fn.toupper(status)))
+        self:save_cache()
       end
       if self:alive() then
         self:rebuild()
@@ -1143,7 +1199,7 @@ function Board:map_keys(buf)
       s:toggle_empty()
     end,
     refresh = function()
-      s:load()
+      s:load({ force = true })
     end,
     browser = function()
       M.browse(s:selected())

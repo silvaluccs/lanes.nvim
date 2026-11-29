@@ -63,8 +63,14 @@ end
 function M.refresh()
   local board = require("lanes.ui.board").current
   if board then
-    board:load()
+    board:load({ force = true })
   end
+end
+
+--- Forget every cached board and task.
+function M.clear_cache()
+  require("lanes.cache").clear()
+  require("lanes.util").notify("Cache cleared")
 end
 
 return M

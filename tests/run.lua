@@ -4,6 +4,10 @@ vim.o.columns, vim.o.lines = 160, 45
 vim.o.termguicolors = true
 vim.cmd("runtime plugin/lanes.lua")
 
+-- Isolated cache dir, and caching off unless a test turns it on.
+vim.env.XDG_CACHE_HOME = vim.fn.tempname()
+vim.g.lanes = { cache = { enabled = false } }
+
 local results = { passed = 0, failed = 0 }
 local current = {}
 
