@@ -152,7 +152,9 @@ function Detail:configs()
       height = INPUT_HEIGHT,
       border = border,
       zindex = 60,
-      title = { { read_only and (" " .. icons.lock .. " read-only ") or (" " .. icons.reply .. " Reply "), "LanesTitle" } },
+      title = {
+        { read_only and (" " .. icons.lock .. " read-only ") or (" " .. icons.reply .. " Reply "), "LanesTitle" },
+      },
       title_pos = "left",
       footer = {
         {
@@ -407,7 +409,8 @@ function Detail:render_header()
   local surface = hl.base()
   local status = self:status_info()
   local meta = util.line():add(" ")
-  hl.add_bubble(meta, " " .. icons.column .. " " .. vim.fn.toupper(task.status) .. " ", status and status.color, surface)
+  local status_text = " " .. icons.column .. " " .. vim.fn.toupper(task.status) .. " "
+  hl.add_bubble(meta, status_text, status and status.color, surface)
   if task.priority and task.priority.name then
     local name = task.priority.name:gsub("^%l", string.upper)
     meta:add("   "):add(icons.priority .. " " .. name, hl.fg(task.priority.color, "LanesMuted"))

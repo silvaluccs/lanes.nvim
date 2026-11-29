@@ -172,7 +172,8 @@ function Board:mount()
   -- Opaque surface behind header and columns, so the gaps between columns
   -- don't show what is under the (translucent) backdrop.
   self.surface_buf = window.scratch()
-  self.surface_win = window.open(self.surface_buf, self:surface_config(L), { winhighlight = "NormalFloat:LanesSurface" })
+  local surface_wo = { winhighlight = "NormalFloat:LanesSurface" }
+  self.surface_win = window.open(self.surface_buf, self:surface_config(L), surface_wo)
 
   self.header_buf = window.scratch({ filetype = "lanes_header" })
   self.header_win = window.open(self.header_buf, {
