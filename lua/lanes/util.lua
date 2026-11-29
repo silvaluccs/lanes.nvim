@@ -144,7 +144,7 @@ end
 --- Builds a line out of `{ text, hl }` chunks, tracking byte columns for highlights.
 ---@class lanes.Line
 ---@field text string
----@field hls { [1]: integer, [2]: integer, [3]: string }[]
+---@field hls { [1]: integer, [2]: integer, [3]: string, [4]?: integer }[] start, end, group, priority
 local Line = {}
 Line.__index = Line
 
@@ -155,15 +155,39 @@ end
 
 ---@param text string
 ---@param hl? string
+---@param priority? integer
 ---@return lanes.Line
-function Line:add(text, hl)
+function Line:add(text, hl, priority)
   if text == "" then
     return self
   end
   local start = #self.text
   self.text = self.text .. text
   if hl then
-    self.hls[#self.hls + 1] = { start, #self.text, hl }
+    self.hls[#self.hls + 1] = { start, #self.text, hl, priority }
+  end
+  return self
+end
+
+--- Highlight a byte range already in the line (e.g. a background under text).
+---@param from integer
+---@param to integer
+---@param hl string
+---@param priority? integer
+---@return lanes.Line
+function Line:mark(from, to, hl, priority)
+  self.hls[#self.hls + 1] = { from, to, hl, priority }
+  return self
+end
+
+--- Append another line's text and highlights.
+---@param other lanes.Line
+---@return lanes.Line
+function Line:append(other)
+  local offset = #self.text
+  self.text = self.text .. other.text
+  for _, h in ipairs(other.hls) do
+    self.hls[#self.hls + 1] = { h[1] + offset, h[2] + offset, h[3], h[4] }
   end
   return self
 end
@@ -190,7 +214,7 @@ function M.render(buf, ns, lines, line_hls)
   vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
   for row, l in ipairs(lines) do
     for _, h in ipairs(l.hls) do
-      vim.api.nvim_buf_set_extmark(buf, ns, row - 1, h[1], { end_col = h[2], hl_group = h[3], priority = 120 })
+      vim.api.nvim_buf_set_extmark(buf, ns, row - 1, h[1], { end_col = h[2], hl_group = h[3], priority = h[4] or 120 })
     end
   end
   for row, group in pairs(line_hls or {}) do

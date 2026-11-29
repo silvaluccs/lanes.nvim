@@ -152,7 +152,7 @@ function Detail:configs()
       height = INPUT_HEIGHT,
       border = border,
       zindex = 60,
-      title = { { read_only and (" " .. icons.lock .. " read-only ") or "  Reply ", "LanesTitle" } },
+      title = { { read_only and (" " .. icons.lock .. " read-only ") or (" " .. icons.reply .. " Reply "), "LanesTitle" } },
       title_pos = "left",
       footer = {
         {
@@ -404,10 +404,10 @@ function Detail:render_header()
     lines[#lines + 1] = util.line():add(" "):add(text, "LanesCardTitle")
   end
 
+  local surface = hl.base()
   local status = self:status_info()
   local meta = util.line():add(" ")
-  local pill = hl.pill(status and status.color, "LanesTitle")
-  meta:add(" " .. icons.column .. " " .. vim.fn.toupper(task.status) .. " ", pill)
+  hl.add_bubble(meta, " " .. icons.column .. " " .. vim.fn.toupper(task.status) .. " ", status and status.color, surface)
   if task.priority and task.priority.name then
     local name = task.priority.name:gsub("^%l", string.upper)
     meta:add("   "):add(icons.priority .. " " .. name, hl.fg(task.priority.color, "LanesMuted"))
@@ -416,17 +416,16 @@ function Detail:render_header()
     local group = util.is_overdue(task.due) and "LanesOverdue" or "LanesMuted"
     meta:add("   "):add(icons.due .. " " .. util.short_date(task.due), group)
   end
-  if #task.assignees > 0 then
-    meta:add("   "):add(#task.assignees > 1 and icons.users or icons.user, "LanesMuted"):add(" ")
-    for i, a in ipairs(task.assignees) do
-      meta:add((i > 1 and ", " or "") .. a.name, hl.fg(a.color, "LanesAuthor"))
-    end
+  for i, a in ipairs(task.assignees) do
+    meta:add(i == 1 and "   " or "  ")
+    hl.add_bubble(meta, " " .. util.first_name(a.name) .. " ", a.color, surface, { soft = true })
   end
   lines[#lines + 1] = meta
 
   local extra = util.line():add(" ")
   for _, tag in ipairs(task.tags) do
-    extra:add(" " .. tag.name .. " ", hl.tag(tag.bg, "LanesMuted")):add(" ")
+    hl.add_bubble(extra, " " .. tag.name .. " ", tag.bg, surface, { soft = true })
+    extra:add(" ")
   end
   if task.url then
     local room = width - extra:width() - 4

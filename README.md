@@ -18,6 +18,10 @@ columns, read the description and chat in the comments, all without leaving the 
 
 ## Features
 
+- **Looks at home in your theme**: columns are panels tinted with the status
+  colour, cards are rounded boxes, tags / statuses / assignees are rounded
+  "bubbles", and every colour is derived from your colour scheme
+
 - **Board view**: one column per status (with the status colour), cards show
   title, assignees, priority, due date and tags
 - **Move cards**: cut a card with `x`, walk to another column and paste with `p`
@@ -179,7 +183,11 @@ Every key can be remapped or disabled, e.g. `keymaps = { board = { cut = { "d" }
 All groups are defined with `default = true` and derived from your colour scheme:
 `LanesNormal`, `LanesBorder`, `LanesBorderActive`, `LanesCard`, `LanesCardSelected`,
 `LanesCardCut`, `LanesCardTitle`, `LanesMuted`, `LanesAccent`, `LanesBubble`,
-`LanesBubbleMine`, `LanesBackdrop`, `LanesOverdue`…
+`LanesBubbleMine`, `LanesBackdrop`, `LanesOverdue`, `LanesSurface`, `LanesHeader`…
+Column, card, tag and avatar colours are generated from the status / tag / user colours.
+
+The rounded bubble ends use Nerd Font glyphs; set `ui.icons.pill_left` / `pill_right` to `""`
+for square pills.
 
 ## Health
 

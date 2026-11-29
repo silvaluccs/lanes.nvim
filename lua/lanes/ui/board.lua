@@ -172,7 +172,7 @@ function Board:mount()
   -- Opaque surface behind header and columns, so the gaps between columns
   -- don't show what is under the (translucent) backdrop.
   self.surface_buf = window.scratch()
-  self.surface_win = window.open(self.surface_buf, self:surface_config(L), { winhighlight = "NormalFloat:LanesNormal" })
+  self.surface_win = window.open(self.surface_buf, self:surface_config(L), { winhighlight = "NormalFloat:LanesSurface" })
 
   self.header_buf = window.scratch({ filetype = "lanes_header" })
   self.header_win = window.open(self.header_buf, {
@@ -183,7 +183,7 @@ function Board:mount()
     focusable = false,
     zindex = 45,
     border = "none",
-  }, { winhighlight = "NormalFloat:LanesNormal" })
+  }, { winhighlight = "NormalFloat:LanesHeader" })
   self:render_header()
 
   -- Placeholder column while loading so focus stays inside the board.
@@ -322,10 +322,11 @@ function Board:sync_windows()
       col = start_col + (i - 1) * (L.outer + L.gap),
       width = L.inner,
       height = L.body_height,
-      border = config.ui.border,
-      title = self:column_title(column),
+      border = "solid",
+      title = self:column_title(column, active),
       title_pos = "left",
       footer = self:column_footer(column, active),
+      -- (columns are borderless tinted panels; cards carry the borders)
       footer_pos = "right",
       zindex = 45,
     }
@@ -340,9 +341,17 @@ function Board:sync_windows()
       end
       api.nvim_win_set_config(win, cfg)
     end
-    local border = active and "LanesBorderActive" or "LanesBorder"
-    local winhl = "NormalFloat:LanesNormal,FloatBorder:" .. border .. ",EndOfBuffer:LanesNormal"
-    window.set_wo(win, { winhighlight = winhl })
+    local pal = hl.column(column and column.status.color, active)
+    local border = active and pal.border_active or pal.border
+    window.set_wo(win, {
+      winhighlight = ("NormalFloat:%s,FloatBorder:%s,FloatTitle:%s,FloatFooter:%s,EndOfBuffer:%s"):format(
+        pal.normal,
+        border,
+        pal.border,
+        pal.border,
+        pal.normal
+      ),
+    })
   end
   self.syncing = false
 end
@@ -355,7 +364,7 @@ function Board:placeholder_buf()
   local L = self:layout()
   local msg = "No columns"
   if self.error then
-    msg = "  " .. self.error
+    msg = config.ui.icons.error .. " " .. self.error
   elseif self.loading then
     msg = config.ui.icons.loading .. " Loading…"
   end
@@ -366,17 +375,22 @@ function Board:placeholder_buf()
 end
 
 ---@param column? lanes.Column
-function Board:column_title(column)
+---@param active? boolean
+function Board:column_title(column, active)
+  local icons = config.ui.icons
+  local pal = hl.column(column and column.status.color, active)
   if not column then
-    return { { " " .. config.ui.icons.app .. " lanes ", "LanesTitle" } }
+    return { { " " }, { " " .. icons.app .. " lanes ", pal.count } }
   end
   local name = vim.fn.toupper(column.status.name)
-  local pill = hl.pill(column.status.color, "LanesTitle")
+  local b = hl.bubble(pal.color, pal.bg)
   local count = #column.tasks == column.total and tostring(column.total) or (#column.tasks .. "/" .. column.total)
   return {
-    { " " },
-    { " " .. config.ui.icons.column .. " " .. name .. " ", pill },
-    { " " .. count .. " ", "LanesCount" },
+    { " ", pal.border },
+    { icons.pill_left, b.cap },
+    { " " .. icons.column .. " " .. name .. " ", b.body },
+    { icons.pill_right, b.cap },
+    { " " .. count .. " ", pal.count },
   }
 end
 
@@ -392,7 +406,7 @@ function Board:column_footer(column, active)
       idx = i
     end
   end
-  return { { (" %d/%d "):format(idx, #column.tasks), "LanesMuted" } }
+  return { { (" %d/%d "):format(idx, #column.tasks), hl.column(column.status.color, true).count } }
 end
 
 -- Data ------------------------------------------------------------------------
@@ -601,89 +615,138 @@ function Board:render(opts)
   self:place_cursor(opts and opts.focus)
 end
 
----@param task lanes.Task
----@param width integer
----@return lanes.Line?
-local function meta_line(task, width, prefix)
-  local icons = config.ui.icons
-  local parts = {}
-  if #task.assignees > 0 then
-    local a = task.assignees[1]
-    local text = (#task.assignees > 1 and icons.users or icons.user) .. " " .. util.first_name(a.name)
-    if #task.assignees > 1 then
-      text = text .. " +" .. (#task.assignees - 1)
-    end
-    parts[#parts + 1] = { text, hl.fg(a.color, "LanesMuted") }
+---@param s string
+---@return string
+local function initials(user)
+  if user.initials and user.initials ~= "" then
+    return vim.fn.toupper(user.initials)
   end
-  if task.priority and task.priority.name then
-    local name = task.priority.name:gsub("^%l", string.upper)
-    parts[#parts + 1] = { icons.priority .. " " .. name, hl.fg(task.priority.color, "LanesMuted") }
-  end
-  if task.due then
-    local group = util.is_overdue(task.due) and "LanesOverdue" or "LanesMuted"
-    parts[#parts + 1] = { icons.due .. " " .. util.short_date(task.due), group }
-  end
-  if #parts == 0 then
-    return nil
-  end
-  local line = util.line():add(prefix[1], prefix[2]):add(" ")
-  local used = line:width()
-  for i, p in ipairs(parts) do
-    local sep = i > 1 and "  " or ""
-    local w = util.width(sep .. p[1])
-    if used + w > width then
-      local room = width - used - util.width(sep)
-      if room > 3 then
-        line:add(sep):add(util.truncate(p[1], room), p[2])
-      end
+  local out = {}
+  for word in (user.name or "?"):gmatch("%S+") do
+    out[#out + 1] = vim.fn.strcharpart(word, 0, 1)
+    if #out == 2 then
       break
     end
-    line:add(sep):add(p[1], p[2])
-    used = used + w
   end
+  return vim.fn.toupper(table.concat(out))
+end
+
+--- Append a rounded bubble (` text `) to `line`.
+---@param line lanes.Line
+---@param text string
+---@param groups { cap: string, body: string }
+local function bubble(line, text, groups)
+  local icons = config.ui.icons
+  line:add(icons.pill_left, groups.cap):add(text, groups.body):add(icons.pill_right, groups.cap)
   return line
 end
 
+---@param text string
+local function bubble_width(text)
+  local icons = config.ui.icons
+  return util.width(icons.pill_left) + util.width(text) + util.width(icons.pill_right)
+end
+
+--- Card body lines (without borders), each at most `width` cells wide.
 ---@param task lanes.Task
 ---@param width integer
----@return lanes.Line?
-local function tags_line(task, width, prefix)
-  if #task.tags == 0 then
-    return nil
+---@param surface integer card background colour
+---@return lanes.Line[]
+function Board:card_body(task, width, surface)
+  local icons = config.ui.icons
+  local body = {}
+
+  local title = task.name
+  if self.clip == task.id then
+    title = icons.cut .. " " .. title
   end
-  local line = util.line():add(prefix[1], prefix[2]):add(" ")
-  for i, tag in ipairs(task.tags) do
-    local text = " " .. tag.name .. " "
-    local rest = #task.tags - i
-    local reserve = rest > 0 and 4 or 0 -- room for "+N"
-    local room = width - line:width() - reserve
-    if util.width(text) > room then
-      if room >= 6 then
-        line:add(util.truncate(text, room - 1), hl.tag(tag.bg, "LanesMuted")):add(" ")
-      else
-        rest = rest + 1
-      end
-      if rest > 0 then
-        line:add("+" .. rest, "LanesMuted")
-      end
-      break
+  if self.pending[task.id] then
+    title = icons.loading .. " " .. title
+  end
+  for _, text in ipairs(util.wrap(title, width, config.ui.max_title_lines)) do
+    body[#body + 1] = util.line():add(text, "LanesCardTitle")
+  end
+
+  -- meta: priority and due date on the left, avatars on the right
+  local left, right = util.line(), util.line()
+  if task.priority and task.priority.name then
+    local name = task.priority.name:gsub("^%l", string.upper)
+    left:add(icons.priority .. " " .. name, hl.fg(task.priority.color, "LanesMuted"))
+  end
+  if task.due then
+    if left.text ~= "" then
+      left:add("  ")
     end
-    line:add(text, hl.tag(tag.bg, "LanesMuted")):add(" ")
+    local group = util.is_overdue(task.due) and "LanesOverdue" or "LanesMuted"
+    left:add(icons.due .. " " .. util.short_date(task.due), group)
   end
-  return line
+  local shown = math.min(#task.assignees, 2)
+  for i = 1, shown do
+    local a = task.assignees[i]
+    if i > 1 then
+      right:add(" ")
+    end
+    bubble(right, initials(a), hl.bubble(a.color, surface))
+  end
+  if #task.assignees > shown then
+    right:add(" +" .. (#task.assignees - shown), "LanesMuted")
+  end
+  if left.text ~= "" or right.text ~= "" then
+    local room = width - right:width() - (right.text ~= "" and 1 or 0)
+    if left:width() > room then
+      local cut = util.line():add(util.truncate(left.text, math.max(room, 0)), "LanesMuted")
+      left = cut
+    end
+    local line = util.line():append(left)
+    line:add(string.rep(" ", math.max(0, width - left:width() - right:width())))
+    body[#body + 1] = line:append(right)
+  end
+
+  -- tags as soft bubbles
+  if #task.tags > 0 then
+    local line = util.line()
+    for i, tag in ipairs(task.tags) do
+      local text = " " .. tag.name .. " "
+      local rest = #task.tags - i
+      local reserve = rest > 0 and 4 or 0
+      local need = bubble_width(text) + (i > 1 and 1 or 0)
+      if line:width() + need + reserve > width then
+        local room = width - line:width() - (i > 1 and 1 or 0) - reserve - bubble_width("")
+        if room >= 4 then
+          if i > 1 then
+            line:add(" ")
+          end
+          bubble(line, util.truncate(text, room), hl.bubble(tag.bg, surface, { soft = true }))
+        else
+          rest = rest + 1
+        end
+        if rest > 0 then
+          line:add(" +" .. rest, "LanesMuted")
+        end
+        break
+      end
+      if i > 1 then
+        line:add(" ")
+      end
+      bubble(line, text, hl.bubble(tag.bg, surface, { soft = true }))
+    end
+    body[#body + 1] = line
+  end
+  return body
 end
 
 ---@param column lanes.Column
 ---@param active boolean
 function Board:render_column(column, active)
   local width = self:layout().inner
+  local pal = hl.column(column.status.color, active)
   local icons = config.ui.icons
-  local lines, line_hls = {}, {}
+  local lines = { util.line() } -- breathing room under the column title
   column.cards = {}
 
   if #column.tasks == 0 then
-    lines[1] = util.line()
-    lines[2] = util.line():add(util.pad(self.filter and "No matches" or "No tasks", width, "center"), "LanesMuted")
+    local msg = icons.empty .. "  " .. (self.filter and "No matches" or "No tasks")
+    lines[2] = util.line():add(util.pad(msg, width, "center"), pal.muted)
     util.render(column.buf, hl.ns, lines)
     return
   end
@@ -698,34 +761,47 @@ function Board:render_column(column, active)
     column.sel_id = column.tasks[1].id
   end
 
-  for i, task in ipairs(column.tasks) do
+  local outer = width -- the window's "solid" border already gives margin
+  local inner = outer - 4 -- "│ " … " │"
+  local solid = { "╭", "─", "╮", "│", "╯", "─", "╰", "│" }
+  local dashed = { "╭", "┄", "╮", "┆", "╯", "┄", "╰", "┆" }
+
+  for _, task in ipairs(column.tasks) do
     local selected = active and task.id == column.sel_id
     local cut = self.clip == task.id
-    local bg = cut and "LanesCardCut" or selected and "LanesCardSelected" or "LanesCard"
-    local prefix = { selected and icons.selected or " ", "LanesSelectedBar" }
+    local b = cut and dashed or solid
+    local surface = selected and pal.selected or pal.card
+    local bg = selected and pal.sel_bg or pal.card_bg
+    local border = cut and pal.cut_border or selected and pal.sel_border or pal.card_border
     local first = #lines
 
-    local title = task.name
-    if cut then
-      title = icons.cut .. " " .. title
+    -- top border, with the task id embedded
+    if #column.cards > 0 then
+      lines[#lines + 1] = util.line() -- gap between cards
     end
-    if self.pending[task.id] then
-      title = icons.loading .. " " .. title
+    first = #lines
+    local top = util.line():add(b[1] .. b[2], border)
+    local label = task.custom_id or ""
+    if label ~= "" and util.width(label) + 4 < outer then
+      top:add(" " .. label .. " ", selected and pal.label_sel or pal.label)
     end
-    for _, text in ipairs(util.wrap(title, width - 3, config.ui.max_title_lines)) do
-      lines[#lines + 1] = util.line():add(prefix[1], prefix[2]):add(" "):add(text, "LanesCardTitle")
+    top:add(string.rep(b[2], math.max(0, outer - top:width())), border):add(b[3], border)
+    lines[#lines + 1] = top
+
+    for _, content in ipairs(self:card_body(task, inner, surface)) do
+      local l = util.line():add(b[4], border)
+      local start = #l.text
+      l:add(" "):append(content)
+      l:add(string.rep(" ", math.max(0, inner - content:width())) .. " ")
+      l:mark(start, #l.text, bg, 100)
+      l:add(b[8], border)
+      lines[#lines + 1] = l
     end
-    lines[#lines + 1] = meta_line(task, width - 1, prefix)
-    lines[#lines + 1] = tags_line(task, width - 1, prefix)
-    for row = first, #lines - 1 do
-      line_hls[row] = bg
-    end
+
+    lines[#lines + 1] = util.line():add(b[7] .. string.rep(b[6], outer - 2) .. b[5], border)
     column.cards[#column.cards + 1] = { task = task, first = first, last = #lines - 1 }
-    if i < #column.tasks then
-      lines[#lines + 1] = util.line()
-    end
   end
-  util.render(column.buf, hl.ns, lines, line_hls)
+  util.render(column.buf, hl.ns, lines)
 end
 
 function Board:render_header()
@@ -734,55 +810,64 @@ function Board:render_header()
   end
   local icons = config.ui.icons
   local width = api.nvim_win_get_width(self.header_win)
-  local left = util.line()
-  left:add(" " .. icons.app .. " ", "LanesAccent")
-  left:add(self.board and self.board.name or "lanes", "LanesCardTitle")
+  local surface = hl.surface()
+  local left = util.line():add(" ")
+  bubble(left, " " .. icons.app .. " lanes ", hl.bubble(hl.accent(), surface))
+  left:add("  "):add(self.board and self.board.name or "", "LanesCardTitle")
   if self.loading then
-    left:add("  " .. icons.loading .. " loading…", "LanesMuted")
+    left:add("   " .. icons.loading .. " loading…", "LanesMuted")
   elseif self.error then
-    left:add("  " .. util.truncate(self.error, 60), "LanesError")
+    left:add("   " .. util.truncate(self.error, 60), "LanesError")
   else
-    left:add(("  %d tasks"):format(#self.tasks), "LanesMuted")
+    left:add(("   %d tasks"):format(#self.tasks), "LanesMuted")
     if self.fetching then
-      left:add("  " .. icons.sync .. " syncing…", "LanesAccent")
+      left:add("   " .. icons.sync .. " syncing…", "LanesAccent")
     elseif self.synced_at then
-      left:add("  " .. icons.sync .. " " .. util.relative_time(self.synced_at * 1000), "LanesMuted")
+      left:add("   " .. icons.sync .. " " .. util.relative_time(self.synced_at * 1000), "LanesMuted")
     end
   end
+  local warn = vim.api.nvim_get_hl(0, { name = "DiagnosticWarn", link = false }).fg or 0xe0af68
+  local function chip(text, color)
+    left:add("  ")
+    bubble(left, text, hl.bubble(color, surface, { soft = true }))
+  end
   if self.filter and self.filter ~= "" then
-    left:add("   " .. icons.filter .. " " .. self.filter, "LanesWarn")
+    chip(" " .. icons.filter .. " " .. self.filter .. " ", warn)
   end
   if self.mine then
-    left:add("   " .. icons.mine .. " mine", "LanesWarn")
+    chip(" " .. icons.mine .. " mine ", warn)
   end
   if self.clip then
     local task = self:find_task(self.clip)
     if task then
-      left:add("   " .. icons.cut .. " moving: " .. util.truncate(task.name, 30), "LanesWarn")
+      chip(" " .. icons.cut .. " " .. util.truncate(task.name, 28) .. " → p to paste ", warn)
     end
   end
   if config.read_only then
-    left:add("   " .. icons.lock .. " read-only", "LanesMuted")
+    chip(" " .. icons.lock .. " read-only ", hl.muted())
   end
 
-  local vis = self:visible()
   local right = util.line()
+  local vis = self:visible()
   if #vis > 0 then
-    right:add(self.offset > 0 and icons.left .. " " or "  ", "LanesAccent")
+    right:add(self.offset > 0 and (icons.left .. " ") or "  ", "LanesAccent")
     right:add(("%d/%d"):format(self.col, #vis), "LanesMuted")
-    right:add(self.offset + #self.slots < #vis and " " .. icons.right or "  ", "LanesAccent")
+    right:add(self.offset + #self.slots < #vis and (" " .. icons.right) or "  ", "LanesAccent")
+    right:add("    ")
   end
-  right:add("   "):add("?", "LanesKey"):add(" help ", "LanesMuted")
+  local hints = { { "x", "cut" }, { "p", "paste" }, { "⏎", "open" }, { "?", "help" }, { "q", "close" } }
+  for i, h in ipairs(hints) do
+    right:add(h[1], "LanesKey"):add(" " .. h[2], "LanesMuted")
+    if i < #hints then
+      right:add("  ")
+    end
+  end
+  right:add(" ")
 
-  local gap = width - left:width() - right:width()
   local line = left
+  local gap = width - left:width() - right:width()
   if gap > 0 then
-    line:add(string.rep(" ", gap))
-  end
-  local offset = #line.text
-  line.text = line.text .. right.text
-  for _, h in ipairs(right.hls) do
-    line.hls[#line.hls + 1] = { h[1] + offset, h[2] + offset, h[3] }
+    line:add(string.rep(" ", gap)):append(right)
   end
   util.render(self.header_buf, hl.ns, { line })
 end
