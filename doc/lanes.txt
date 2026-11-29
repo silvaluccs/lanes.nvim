@@ -98,8 +98,9 @@ Default values: >lua
         token = nil,
         token_cmd = nil,             -- string (shell) or list
         token_env = "CLICKUP_API_TOKEN",
-        list_id = nil,
-        include_closed = true,
+        list_id = nil,               -- statuses become the columns
+        view_id = nil,               -- load tasks through a board view
+        include_closed = true,       -- list mode only
         subtasks = false,
       },
       read_only = false,             -- block status changes and comments

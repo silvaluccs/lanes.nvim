@@ -6,7 +6,8 @@
 ---@field token? string Personal API token (prefer `token_cmd` or `token_env`)
 ---@field token_cmd? string|string[] Command whose stdout is the token (e.g. a password manager)
 ---@field token_env? string Environment variable holding the token
----@field list_id? string Default list shown by `:Lanes`
+---@field list_id? string List whose statuses become the columns
+---@field view_id? string Optional board view: load exactly the tasks it shows
 ---@field include_closed? boolean Load tasks in "closed" statuses
 ---@field subtasks? boolean Load subtasks as cards
 
@@ -41,6 +42,7 @@ M.defaults = {
     token_cmd = nil,
     token_env = "CLICKUP_API_TOKEN",
     list_id = nil,
+    view_id = nil,
     include_closed = true,
     subtasks = false,
   },

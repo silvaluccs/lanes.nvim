@@ -64,3 +64,33 @@ describe("clickup.new", function()
     ok(err:find("list_id"))
   end)
 end)
+
+describe("clickup.get_tasks", function()
+  local http = require("lanes.http")
+  local function capture(opts)
+    local seen = {}
+    local orig = http.request
+    http.request = function(req, cb)
+      seen[#seen + 1] = req
+      cb(nil, { tasks = {}, last_page = true })
+    end
+    local p = clickup.new(vim.tbl_extend("force", { token = "x", list_id = "L" }, opts))
+    p:get_tasks(function() end)
+    http.request = orig
+    return seen[1]
+  end
+
+  it("reads the list, including tasks shared from other lists", function()
+    local req = capture({ include_closed = true })
+    ok(req.url:find("/list/L/task$"))
+    eq("true", req.query.include_timl)
+    eq("true", req.query.include_closed)
+    eq("GET", req.method)
+  end)
+
+  it("reads through the board view when view_id is set", function()
+    local req = capture({ view_id = "V" })
+    ok(req.url:find("/view/V/task$"))
+    eq(nil, req.query.include_timl)
+  end)
+end)

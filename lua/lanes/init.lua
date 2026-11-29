@@ -17,6 +17,7 @@ end
 ---@class lanes.OpenOpts
 ---@field provider? "clickup"|"demo"
 ---@field list_id? string
+---@field view_id? string
 
 --- Open the board.
 ---@param opts? lanes.OpenOpts
@@ -27,7 +28,11 @@ function M.open(opts)
   local name = opts.provider or config.provider
   local provider_opts = {}
   if name == "clickup" then
-    provider_opts = vim.tbl_extend("force", config.clickup, { list_id = opts.list_id or config.clickup.list_id })
+    provider_opts = vim.deepcopy(config.clickup)
+    if opts.list_id then
+      -- another list: the configured view belongs to the default list
+      provider_opts.list_id, provider_opts.view_id = opts.list_id, opts.view_id
+    end
   end
   local provider, err = require("lanes.providers").create(name, provider_opts)
   if not provider then

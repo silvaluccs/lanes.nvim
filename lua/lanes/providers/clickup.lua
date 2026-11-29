@@ -137,15 +137,20 @@ function P:get_board(cb)
   end)
 end
 
+--- Tasks come from the view when `view_id` is set (exactly what the board in
+--- the web app shows, saved filters included), otherwise from the list.
 function P:get_tasks(cb)
   local tasks = {}
+  local view = self.opts.view_id
+  local path = view and ("/view/" .. view .. "/task") or ("/list/" .. self.list_id .. "/task")
   local function page(n)
-    local query = {
-      page = n,
-      include_closed = self.opts.include_closed and "true" or "false",
-      subtasks = self.opts.subtasks and "true" or "false",
-    }
-    self:call("GET", "/list/" .. self.list_id .. "/task", { query = query }, function(err, res)
+    local query = { page = n }
+    if not view then
+      query.include_closed = self.opts.include_closed and "true" or "false"
+      query.subtasks = self.opts.subtasks and "true" or "false"
+      query.include_timl = "true" -- tasks that also live in other lists
+    end
+    self:call("GET", path, { query = query }, function(err, res)
       if err then
         return cb(err)
       end

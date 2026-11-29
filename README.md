@@ -52,7 +52,8 @@ With [lazy.nvim](https://github.com/folke/lazy.nvim):
   },
   opts = {
     clickup = {
-      list_id = "123456789", -- the list behind your board
+      list_id = "123456789", -- the list behind your board (its statuses become columns)
+      view_id = nil, -- optional: a board view id, to load exactly what that view shows
       -- token_cmd = "security find-generic-password -s clickup -w",
     },
   },
@@ -74,6 +75,10 @@ Avoid putting the token in your (possibly public) dotfiles.
 
 Open the list in ClickUp and look at the URL: `.../v/li/<list_id>`. Or pass it
 when opening: `:Lanes open <list_id>`.
+
+A board view URL looks like `.../v/b/<view_id>`. Setting `view_id` loads the
+tasks through the view, so saved filters and tasks that also live in other
+lists match what you see in the browser.
 
 ## Usage
 
@@ -134,7 +139,8 @@ require("lanes").setup({
     token_cmd = nil, -- string or list, e.g. { "pass", "show", "clickup" }
     token_env = "CLICKUP_API_TOKEN",
     list_id = nil,
-    include_closed = true,
+    view_id = nil, -- load tasks through a board view
+    include_closed = true, -- list mode only
     subtasks = false,
   },
   read_only = false, -- block every write (status changes and comments)
